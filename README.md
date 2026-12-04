@@ -2,7 +2,7 @@
 
 A Home Assistant integration for [hms-cpap](https://github.com/hms-homelab/hms-cpap), the self-hosted CPAP data collector. It brings an hms-cpap server's nights, the night in progress and its machines into Home Assistant as entities, buttons and services, set up from the UI, with or without an MQTT broker.
 
-> Under development. It needs an hms-cpap release that serves `/api/ha/watch`; that release is not out yet.
+Needs hms-cpap 7.8.0 or later (standalone, Docker or the Home Assistant add-on).
 
 ## What it does
 
@@ -16,7 +16,11 @@ While this integration is installed, CpapDash sends its machines to Home Assista
 
 ## Installation
 
-Not yet available. Once released it installs from the Home Assistant Marketplace.
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=hms-homelab&repository=cpapdash-homeassistant&category=integration)
+
+1. Press the button above to open this repository in your Home Assistant's Marketplace.
+2. Download **CpapDash** and restart Home Assistant.
+3. A CpapDash server on your network shows up under **Settings > Devices & services** as discovered. Otherwise choose **Add integration > CpapDash** and type its address, for example `http://192.168.1.20:8893`.
 
 ## Related
 

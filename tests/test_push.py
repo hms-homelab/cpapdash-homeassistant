@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.loader import async_get_integration
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.cpapdash.const import DOMAIN
@@ -98,7 +99,9 @@ async def test_button_calls_the_action(hass: HomeAssistant, fake_server) -> None
 async def test_hello_names_this_home_assistant(hass: HomeAssistant, fake_server) -> None:
     await _setup(hass)
     from homeassistant.helpers.instance_id import async_get as async_get_instance_id
-    assert fake_server.hellos == [{"ha_id": await async_get_instance_id(hass), "version": "0.0.0"}]
+    version = (await async_get_integration(hass, DOMAIN)).version
+    assert version and str(version) != "0.0.0"
+    assert fake_server.hellos == [{"ha_id": await async_get_instance_id(hass), "version": str(version)}]
 
 
 async def test_unload(hass: HomeAssistant, fake_server) -> None:
