@@ -1,0 +1,30 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect to CpapDash",
+        "description": "The address of the hms-cpap web page, as typed in a browser.\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, and their MQTT entities move here with their history. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page.",
+        "data": {
+          "url": "Address"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.20:8893"
+        }
+      },
+      "discovery_confirm": {
+        "title": "CpapDash found",
+        "description": "Add {name} at {url}?\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, and their MQTT entities move here with their history. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page."
+      }
+    },
+    "error": {
+      "cannot_connect": "No hms-cpap answered at this address.",
+      "unsupported": "This hms-cpap is too old for the integration. Update it, then try again."
+    },
+    "abort": {
+      "already_configured": "This hms-cpap is already set up.",
+      "cannot_connect": "The hms-cpap that was found does not answer.",
+      "unsupported": "The hms-cpap that was found is too old for the integration."
+    }
+  }
+}
