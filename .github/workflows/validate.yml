@@ -27,4 +27,5 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install -r requirements_test.txt
-      - run: pytest -q
+      # Coverage floor: 80% of the integration's code (hms-homelab rule).
+      - run: pytest -q --cov=custom_components/cpapdash --cov-report=term --cov-fail-under=80
