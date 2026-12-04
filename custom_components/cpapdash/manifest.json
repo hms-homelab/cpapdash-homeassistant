@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/hms-homelab/cpapdash-homeassistant/issues",
   "requirements": [],
   "version": "0.0.0",
-  "zeroconf": ["_cpapdash._tcp.local."]
+  "zeroconf": [{"type": "_cpapdash._tcp.local.", "properties": {"kind": "hms-cpap"}}]
 }
