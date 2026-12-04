@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.instance_id import async_get as async_get_instance_id
 
 from .api import CpapDashBrokerAway, CpapDashClient, CpapDashError, CpapDashOwnedElsewhere
@@ -19,6 +21,9 @@ from .coordinator import CpapDashCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON]
+
+# How long a taken-over MQTT entity gets to drop its state (seconds).
+MQTT_HANDOVER_WAIT = 30.0
 
 type CpapDashConfigEntry = ConfigEntry[CpapDashCoordinator]
 
@@ -47,7 +52,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CpapDashConfigEntry) -> 
     except CpapDashError as err:
         await coordinator.async_stop()
         raise ConfigEntryNotReady(str(err)) from err
-    adopt_mqtt_entities(hass, entry, coordinator, mqtt_ids)
+    await adopt_mqtt_entities(hass, entry, coordinator, mqtt_ids)
 
     entry.runtime_data = coordinator
 
@@ -97,26 +102,60 @@ def mqtt_entity_ids(hass: HomeAssistant, coordinator: CpapDashCoordinator) -> di
     return found
 
 
-@callback
-def adopt_mqtt_entities(
+async def wait_states_gone(hass: HomeAssistant, entity_ids: set[str], limit: float) -> set[str]:
+    """Wait until none of these entities has a state; return those that still do."""
+    left = {e for e in entity_ids if hass.states.get(e) is not None}
+    if not left:
+        return left
+    gone = asyncio.Event()
+
+    @callback
+    def on_change(event: Event[EventStateChangedData]) -> None:
+        if event.data["new_state"] is None:
+            left.discard(event.data["entity_id"])
+            if not left:
+                gone.set()
+
+    unsub = async_track_state_change_event(hass, list(left), on_change)
+    try:
+        async with asyncio.timeout(limit):
+            await gone.wait()
+    except TimeoutError:
+        pass
+    finally:
+        unsub()
+    return left
+
+
+async def adopt_mqtt_entities(
     hass: HomeAssistant, entry: ConfigEntry, coordinator: CpapDashCoordinator, mqtt_ids: dict[str, str]
 ) -> None:
     """Remove the MQTT entities and register ours under their entity ids.
 
     Recorder history and long-term statistics are keyed by entity id, so the
     machine's history continues on the same entities.
+
+    The registry will not hand out an id that still has a state, and a removed
+    MQTT entity drops its state a little after its registry entry goes. So all
+    of them are removed first, their states are waited out, and only then are
+    ours registered.
     """
     registry = er.async_get(hass)
     devices = dr.async_get(hass)
-    for uid, entity_id in mqtt_ids.items():
+    for entity_id in mqtt_ids.values():
         old = registry.async_get(entity_id)
         if old is not None and old.platform == "mqtt":
             registry.async_remove(entity_id)
+    stuck = await wait_states_gone(hass, set(mqtt_ids.values()), MQTT_HANDOVER_WAIT)
+    if stuck:
+        _LOGGER.warning(
+            "These MQTT entities did not go away, so their CpapDash entities get new entity ids "
+            "and start a new history: %s", ", ".join(sorted(stuck))
+        )
+    for uid, entity_id in mqtt_ids.items():
         domain, object_id = entity_id.split(".", 1)
         if registry.async_get_entity_id(domain, DOMAIN, uid):
             continue
-        if registry.async_get(entity_id) is not None:
-            continue   # the id is taken by something else; ours gets its own
         registry.async_get_or_create(
             domain, DOMAIN, uid, suggested_object_id=object_id, config_entry=entry
         )
