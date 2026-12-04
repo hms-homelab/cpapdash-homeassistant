@@ -8,6 +8,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .coordinator import CpapDashCoordinator
 from .entity import CpapDashEntity
@@ -57,6 +58,15 @@ class CpapDashSensor(CpapDashEntity, SensorEntity):
         value = self.desc.get("state")
         if value in (None, "", "unknown", "None"):
             return None
+        # Home Assistant wants a datetime (with a zone) for a timestamp and a
+        # date for a date; MQTT parses the text for its entities, so do we.
+        if self._attr_device_class is SensorDeviceClass.TIMESTAMP:
+            parsed = dt_util.parse_datetime(str(value))
+            if parsed is None:
+                return None
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt_util.UTC)
+        if self._attr_device_class is SensorDeviceClass.DATE:
+            return dt_util.parse_date(str(value)[:10])
         if self._attr_state_class is not None or self._attr_native_unit_of_measurement:
             try:
                 return float(value)

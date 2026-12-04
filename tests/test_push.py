@@ -68,6 +68,26 @@ async def test_new_entity_in_a_later_snapshot_is_added(hass: HomeAssistant, fake
     assert hass.states.get(_eid(hass, "sensor", "resmed_test0000001_leak")).state == "12.0"
 
 
+async def test_timestamp_and_date_sensors_get_real_dates(hass: HomeAssistant, fake_server) -> None:
+    """Found on a real Home Assistant (2026-12-03): a timestamp sensor given
+    text failed to add ('str' object has no attribute 'tzinfo')."""
+    await _setup(hass)
+    from .conftest import SNAPSHOT
+    later = {**SNAPSHOT, "entities": SNAPSHOT["entities"] + [
+        {"uid": "resmed_test0000001_card_last_answered", "component": "sensor", "name": "Card last answered",
+         "device": "resmed_test0000001", "device_class": "timestamp", "state": "2026-12-03T21:40:00Z"},
+        {"uid": "resmed_test0000001_last_session_time", "component": "sensor", "name": "Last session time",
+         "device": "resmed_test0000001", "device_class": "timestamp", "state": "2026-12-03 06:12:00"},
+        {"uid": "resmed_test0000001_last_night", "component": "sensor", "name": "Last night",
+         "device": "resmed_test0000001", "device_class": "date", "state": "2026-12-02"},
+    ]}
+    fake_server.queue.put_nowait(later)
+    await hass.async_block_till_done()
+    assert hass.states.get(_eid(hass, "sensor", "resmed_test0000001_card_last_answered")).state == "2026-12-03T21:40:00+00:00"
+    assert hass.states.get(_eid(hass, "sensor", "resmed_test0000001_last_session_time")).state == "2026-12-03T06:12:00+00:00"
+    assert hass.states.get(_eid(hass, "sensor", "resmed_test0000001_last_night")).state == "2026-12-02"
+
+
 async def test_button_calls_the_action(hass: HomeAssistant, fake_server) -> None:
     await _setup(hass)
     eid = _eid(hass, "button", f"{SERVER_ID}_sync_now")
