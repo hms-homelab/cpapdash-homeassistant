@@ -2,7 +2,10 @@
 
 A Home Assistant integration for [hms-cpap](https://github.com/hms-homelab/hms-cpap), the self-hosted CPAP data collector. It brings an hms-cpap server's nights, the night in progress and its machines into Home Assistant as entities, buttons and services, set up from the UI, with or without an MQTT broker.
 
-Needs hms-cpap 7.8.0 or later (standalone, Docker or the Home Assistant add-on).
+Needs hms-cpap 7.8.0 or later. Recommended:
+
+- **The [hms-cpap Home Assistant add-on](https://github.com/hms-homelab/hms-cpap-ha-addon)**, on Home Assistant OS or Supervised. It is found automatically.
+- **The Docker image** `ghcr.io/hms-homelab/hms-cpap`, on any other Home Assistant. See [hms-cpap](https://github.com/hms-homelab/hms-cpap#raspberry-pi-and-linux-docker) for the `docker run` line.
 
 ## What it does
 
