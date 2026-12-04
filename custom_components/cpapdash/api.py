@@ -22,6 +22,19 @@ class CpapDashUnsupported(CpapDashError):
     """hms-cpap answered, but is too old for this integration."""
 
 
+class CpapDashOwnedElsewhere(CpapDashError):
+    """Another Home Assistant's integration owns this machine."""
+
+    def __init__(self, owner: str, message: str) -> None:
+        super().__init__(message or f"owned by {owner}")
+        self.owner = owner
+
+
+class CpapDashBrokerAway(CpapDashError):
+    """MQTT is on in hms-cpap but its broker is away, so the MQTT entities
+    cannot be removed yet; a claim now would leave two of each."""
+
+
 @dataclass(frozen=True)
 class ServerInfo:
     """What the config flow needs to know about a server."""
@@ -94,6 +107,39 @@ class CpapDashClient:
                 f"hms-cpap {info.version or '(unknown)'} does not list '{REQUIRED_FEATURE}'"
             )
         return info
+
+    async def claim(self, machines: list[str], ha_id: str, name: str) -> None:
+        """Take these machines over from MQTT (SDD-090 D4).
+
+        Raises CpapDashOwnedElsewhere when another Home Assistant owns one,
+        CpapDashBrokerAway when hms-cpap cannot remove the MQTT entities yet.
+        """
+        try:
+            async with self._session.put(
+                f"{self.url}/api/ha/owner",
+                json={"machines": machines, "ha_id": ha_id, "name": name},
+                timeout=aiohttp.ClientTimeout(total=30),
+            ) as resp:
+                body = await resp.json(content_type=None)
+                if resp.status == 409:
+                    raise CpapDashOwnedElsewhere(body.get("owner") or "", body.get("error") or "")
+                if resp.status == 503:
+                    raise CpapDashBrokerAway(body.get("error") or "")
+                if resp.status != 200:
+                    raise CpapDashError(f"claim answered {resp.status}: {body.get('error')}")
+        except (aiohttp.ClientError, TimeoutError, json.JSONDecodeError) as err:
+            raise CpapDashError(f"claim: {err}") from err
+
+    async def release(self, ha_id: str) -> None:
+        """Give every machine this Home Assistant owns back to MQTT."""
+        try:
+            async with self._session.delete(
+                f"{self.url}/api/ha/owner", json={"ha_id": ha_id}, timeout=aiohttp.ClientTimeout(total=30)
+            ) as resp:
+                if resp.status != 200:
+                    raise CpapDashError(f"release answered {resp.status}")
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CpapDashError(f"release: {err}") from err
 
     async def action(self, path: str, body: dict[str, Any] | None = None) -> Any:
         """One of the server's action routes (sync now, read now, ...)."""

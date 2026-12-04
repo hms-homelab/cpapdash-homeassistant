@@ -1,0 +1,72 @@
+"""D4: the integration takes a machine over from MQTT, keeping its entity ids."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.instance_id import async_get as async_get_instance_id
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.cpapdash.api import CpapDashBrokerAway, CpapDashOwnedElsewhere
+from custom_components.cpapdash.const import DOMAIN
+
+from .conftest import SERVER_ID
+
+AHI = "resmed_test0000001_ahi"
+
+
+def _entry(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=SERVER_ID, data={"url": "http://x:8893"})
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_setup_claims_the_machines(hass: HomeAssistant, fake_server) -> None:
+    hass.config.location_name = "Home"
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(fake_server.claims) == 1
+    machines, ha_id, name = fake_server.claims[0]
+    assert machines == ["resmed_test0000001"]
+    assert ha_id == await async_get_instance_id(hass)
+    assert name == "Home"
+
+
+async def test_mqtt_entities_are_taken_over_with_their_entity_ids(hass: HomeAssistant, fake_server) -> None:
+    registry = er.async_get(hass)
+    # As MQTT discovery left it: same unique_id, its own (customised) entity id.
+    old = registry.async_get_or_create("sensor", "mqtt", AHI, suggested_object_id="bedroom_cpap_ahi")
+    assert old.entity_id == "sensor.bedroom_cpap_ahi"
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("sensor", "mqtt", AHI) is None
+    assert registry.async_get_entity_id("sensor", DOMAIN, AHI) == "sensor.bedroom_cpap_ahi"
+    assert hass.states.get("sensor.bedroom_cpap_ahi").state == "1.4"
+
+
+async def test_another_home_assistant_owns_it(hass: HomeAssistant, fake_server) -> None:
+    fake_server.claim_error = CpapDashOwnedElsewhere("Cabin", "This machine is already sent to another Home Assistant (Cabin).")
+    entry = _entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_broker_away_retries_later(hass: HomeAssistant, fake_server) -> None:
+    fake_server.claim_error = CpapDashBrokerAway("The MQTT broker is not reachable.")
+    entry = _entry(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_removing_the_integration_gives_the_machines_back(hass: HomeAssistant, fake_server) -> None:
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert fake_server.releases == [await async_get_instance_id(hass)]
