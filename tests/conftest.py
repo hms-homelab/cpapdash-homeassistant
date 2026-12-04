@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+import copy
 from typing import Any
 from unittest.mock import patch
 
@@ -52,9 +53,22 @@ class FakeWatch:
 
     def __init__(self) -> None:
         self.queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        self.queue.put_nowait(SNAPSHOT)
+        # A copy, as a real socket's frame is freshly parsed JSON: the
+        # coordinator updates the entity dicts it keeps.
+        self.queue.put_nowait(copy.deepcopy(SNAPSHOT))
         self.actions: list[tuple[str, Any]] = []
         self.hellos: list[dict[str, Any]] = []
+        self.claims: list[tuple[list[str], str, str]] = []
+        self.releases: list[str] = []
+        self.claim_error: Exception | None = None
+
+    async def claim(self, machines: list[str], ha_id: str, name: str) -> None:
+        if self.claim_error:
+            raise self.claim_error
+        self.claims.append((machines, ha_id, name))
+
+    async def release(self, ha_id: str) -> None:
+        self.releases.append(ha_id)
 
     async def watch(self, hello: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         self.hellos.append(hello)
@@ -75,5 +89,9 @@ def fake_server():
               lambda self, hello: fake.watch(hello)),
         patch("custom_components.cpapdash.api.CpapDashClient.action",
               lambda self, path, body=None: fake.action(path, body)),
+        patch("custom_components.cpapdash.api.CpapDashClient.claim",
+              lambda self, machines, ha_id, name: fake.claim(machines, ha_id, name)),
+        patch("custom_components.cpapdash.api.CpapDashClient.release",
+              lambda self, ha_id: fake.release(ha_id)),
     ):
         yield fake
