@@ -76,7 +76,16 @@ async def async_unload_entry(hass: HomeAssistant, entry: CpapDashConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Removing the integration gives the machines back to MQTT."""
+    """Removing the integration gives the machines back to MQTT.
+
+    The entity ids are freed first. Home Assistant drops this entry's registry
+    entries only after this hook returns, while hms-cpap replays MQTT discovery
+    the moment it releases a machine, so MQTT would otherwise find the ids
+    still taken and register `_2` entities with no history.
+    """
+    registry = er.async_get(hass)
+    for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
+        registry.async_remove(ent.entity_id)
     client = CpapDashClient(async_get_clientsession(hass), entry.data[CONF_URL])
     try:
         await client.release(await async_get_instance_id(hass))
