@@ -126,3 +126,25 @@ async def test_removing_the_integration_gives_the_machines_back(hass: HomeAssist
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert fake_server.releases == [await async_get_instance_id(hass)]
+
+
+async def test_mqtt_gets_the_entity_ids_back_on_removal(hass: HomeAssistant, fake_server) -> None:
+    """hms-cpap replays MQTT discovery the moment it releases a machine, while
+    Home Assistant still holds this integration's registry entries. On a real
+    Home Assistant (the same design, 2026-12-05) the first MQTT entities came
+    back with "_2" ids and lost their history."""
+    registry = er.async_get(hass)
+    registry.async_get_or_create("sensor", "mqtt", AHI, suggested_object_id="bedroom_cpap_ahi")
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("sensor", DOMAIN, AHI) == "sensor.bedroom_cpap_ahi"
+
+    async def release_and_rediscover(ha_id: str) -> None:
+        # what MQTT discovery does when hms-cpap replays the machine's configs
+        registry.async_get_or_create("sensor", "mqtt", AHI, suggested_object_id="bedroom_cpap_ahi")
+
+    fake_server.release = release_and_rediscover
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("sensor", "mqtt", AHI) == "sensor.bedroom_cpap_ahi"
