@@ -9,13 +9,13 @@ Needs hms-cpap 7.8.0 or later. Recommended:
 
 ## What it does
 
-- **Same entities as MQTT discovery**, by the same unique ids, so a machine moved from MQTT to the integration keeps its history in Home Assistant.
+- **Same entities as MQTT discovery**, by the same unique ids. When a machine already has MQTT entities, setup asks whether its entities keep those entity ids, so their history continues, or get new ones.
 - **Pushed, not polled**: hms-cpap sends a snapshot when the integration connects, then each change as it happens (`iot_class: local_push`).
 - **Found automatically**: the CpapDash add-on announces itself to Home Assistant, and an hms-cpap on the network advertises `_cpapdash._tcp`. A typed address works too.
 
 ## How it works with MQTT
 
-While this integration is installed, CpapDash sends its machines to Home Assistant only through it, and their MQTT entities move here with their history. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press **Send over MQTT again** on the CpapDash Devices page.
+While this integration is installed, CpapDash sends its machines to Home Assistant only through it, not over MQTT, and the MQTT integration removes their MQTT entities by itself. If those machines had MQTT entities, setup names them and asks once whether this integration takes over their entity ids, so their history continues, or uses new ones. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press **Send over MQTT again** on the CpapDash Devices page.
 
 ## Installation
 

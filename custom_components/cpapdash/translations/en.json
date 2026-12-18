@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to CpapDash",
-        "description": "The address of the hms-cpap web page, as typed in a browser.\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, and their MQTT entities move here with their history. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page.",
+        "description": "The address of the hms-cpap web page, as typed in a browser.\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, not over MQTT. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page.",
         "data": {
           "url": "Address"
         },
@@ -14,7 +14,15 @@
       },
       "discovery_confirm": {
         "title": "CpapDash found",
-        "description": "Add {name} at {url}?\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, and their MQTT entities move here with their history. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page."
+        "description": "Add {name} at {url}?\n\nWhile this integration is installed, CpapDash sends its machines to Home Assistant only through it, not over MQTT. If Home Assistant is offline, CpapDash keeps recording every night and these entities update when Home Assistant is back. To use MQTT again, remove this integration, or press Send over MQTT again on the CpapDash Devices page."
+      },
+      "takeover": {
+        "title": "Keep the MQTT entity ids?",
+        "description": "These machines already have entities from MQTT: {machines}.\n\nOnce this integration is added, CpapDash stops sending them over MQTT and the MQTT integration removes those entities. This integration can give its entities the same entity ids, so their history continues, or new entity ids, with a new history.",
+        "menu_options": {
+          "takeover_accept": "Keep the entity ids and their history",
+          "takeover_decline": "Use new entity ids"
+        }
       }
     },
     "error": {
