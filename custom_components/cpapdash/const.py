@@ -6,6 +6,13 @@ DOMAIN = "cpapdash"
 
 CONF_URL = "url"
 
+# The user's answer in the config flow's takeover step: True when the machines'
+# MQTT entity ids (and their history) move to this integration. Absent on
+# entries made before the step existed, which take nothing over.
+CONF_TAKEOVER = "takeover"
+# Set once the takeover has run, so it runs once.
+CONF_TAKEOVER_DONE = "takeover_done"
+
 # hms-cpap's web port. The add-on serves it on Home Assistant's internal
 # network only; a native or Docker install serves it on the LAN.
 DEFAULT_PORT = 8893
